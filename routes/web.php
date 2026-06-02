@@ -34,6 +34,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('admin/manage/kategorite',\App\Livewire\Admin\LiveKategoriteEUshtrimeve::class)->middleware('role:admin')->name('manage.kategorite');
     Route::get('admin/stervitja',\App\Livewire\Stervitja\LiveStervitja::class)->middleware('role:admin')->name('manage.stervitjen');
     Route::get('admin/user/data',\App\Livewire\UserData\LiveTeDhenat::class)->middleware('role:admin')->name('manage.user.data');
+    Route::get('user/manage/profile',\App\Livewire\Admin\LiveUserManagmentProfile::class)->middleware('role:admin')->name('user.managmnet.profile');
 
 });
 

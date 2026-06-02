@@ -79,17 +79,6 @@
                             <div class="d-flex align-items-center gap-2">
                                 <h4 class="mb-0 fs-16 fw-bold">To Do</h4>
 
-                                <div class="dropdown action-opt position-relative" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-title="More Option">
-                                    <button class="p-0 border-0 bg-transparent" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                        <i class="material-symbols-outlined fs-20 text-body hover">more_horiz</i>
-                                    </button>
-                                    <ul class="dropdown-menu dropdown-menu-end bg-white border box-shadow">
-                                        <li><a class="dropdown-item" href="javascript:void(0);"><i data-feather="eye"></i> View All</a></li>
-                                        <li><a class="dropdown-item" href="javascript:void(0);"><i data-feather="edit"></i> Edit</a></li>
-                                        <li><a class="dropdown-item" href="javascript:void(0);"><i data-feather="trash-2"></i> Delete One</a></li>
-                                        <li><a class="dropdown-item" href="javascript:void(0);"><i data-feather="lock"></i> Block</a></li>
-                                    </ul>
-                                </div>
                             </div>
 
                             <button class="btn btn-primary d-flex align-items-center gap-1 py-2 px-3 rounded-3 fs-14 fw-medium" wire:click="hapModalMatje">
@@ -108,13 +97,28 @@
                                             class="w-100 h-100 text-start border-0 rounded-3 p-3 d-flex flex-column justify-content-between position-relative shadow-sm transition-hover"
                                             style="background-color: {{ $matja['bg_kutise'] }}; min-height: 160px; transition: transform 0.2s, box-shadow 0.2s;">
 
-                                        <!-- Rreshti i Parë: Data dhe Ikona -->
+                                        <!-- Rreshti i Parë: Data majtas, Ikona e fshirjes + Kalendari djathtas -->
                                         <div class="w-100">
                                             <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="fs-12 fw-bold text-secondary text-uppercase tracking-wider">
+                                                <!-- Data majtas -->
+                                                <span class="fs-12 fw-bold text-secondary text-uppercase tracking-wider">
                             {{ $matja['data'] }}
                         </span>
-                                                <i class="material-symbols-outlined fs-18 text-{{ $matja['klasa_ngjyres'] }}">event_available</i>
+
+                                                <!-- Grupi i ikonave në cepin e djathtë -->
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <!-- Butoni i fshirjes (i pastruar nga stilet e tepërta) -->
+                                                    <span wire:click.stop="fshiMatjen({{ $matja['id'] }})"
+                                                          wire:confirm="A jeni i sigurt që dëshironi të fshini këtë matje?"
+                                                          class="d-flex align-items-center text-secondary hover-danger-icon"
+                                                          style="cursor: pointer;"
+                                                          title="Fshi Matjen">
+                                <i class="material-symbols-outlined fs-16">delete</i>
+                            </span>
+
+                                                    <!-- Kalendari -->
+                                                    <i class="material-symbols-outlined fs-18 text-{{ $matja['klasa_ngjyres'] }}">event_available</i>
+                                                </div>
                                             </div>
 
                                             <!-- Pjesa Qendrore: Pesha dhe Gjatësia -->
@@ -154,6 +158,21 @@
                             @endforelse
 
                         </div>
+
+                        <!-- Efektet CSS kur kalohet mausi mbi butonin e madh dhe mbi ikonën e fshirjes -->
+                        <style>
+                            .transition-hover:hover {
+                                transform: translateY(-3px);
+                                box-shadow: 0 .5rem 1rem rgba(0,0,0,.08)!important;
+                            }
+                            .hover-danger-icon {
+                                transition: color 0.2s, transform 0.2s;
+                            }
+                            .hover-danger-icon:hover {
+                                color: #dc3545 !important;
+                                transform: scale(1.15);
+                            }
+                        </style>
 
                         <!-- Stili i thjeshtë CSS për t'i dhënë efektin e butonit kur kalohet mausi sipër -->
                         <style>

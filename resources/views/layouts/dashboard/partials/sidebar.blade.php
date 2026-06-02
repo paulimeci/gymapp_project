@@ -54,7 +54,7 @@
             </li>
 
             <li class="menu-item">
-                <a href="#" class="menu-link">
+                <a href="{{route('user.managmnet.profile')}}" class="menu-link">
                     <span class="material-symbols-outlined menu-icon">account_circle</span>
                     <span class="title">My Profile</span>
                 </a>

@@ -15,8 +15,8 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->date('data');
-            $table->float('gjatesia');
-            $table->float('pesha');
+            $table->float('gjatesia')->nullable();
+            $table->float('pesha')->nullable();
 
             // Krijohen si string, por me kushtin CHECK që funksionon si në MySQL ashtu edhe në SQLite
             $table->string('njesia_peshes')->default('kg')->checkIn(['kg', 'lbs']);
