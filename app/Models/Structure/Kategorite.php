@@ -2,13 +2,13 @@
 
 namespace App\Models\Structure;
 
+use App\Models\Structure\ProgrametEStervitjes; // kontrollo emrin e saktë të modelit të programeve
 use App\Models\Structure\Ushtrimet;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany; // ← mungonte /
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Kategorite extends Model
 {
-    //
     protected $table = 'excs_kategorite';
     protected $guarded = [];
 
@@ -16,10 +16,19 @@ class Kategorite extends Model
     {
         return $this->belongsToMany(
             Ushtrimet::class,
-            'excs_kategoria_ushtrimet',  // tabela pivot
-            'kategoria_id',               // FK e këtij modeli
-            'ushtrimet_id'                // FK e modelit tjetër
+            'excs_kategoria_ushtrimet',
+            'kategoria_id',
+            'ushtrimet_id'
         );
     }
 
+    public function programet(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            ProgrametEStervitjes::class,
+            'excs_program_kategoria', // tabela pivot që krijuam
+            'kategoria_id',
+            'program_id'
+        )->withPivot('radha')->withTimestamps();
+    }
 }
