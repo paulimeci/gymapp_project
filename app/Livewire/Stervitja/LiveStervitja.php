@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithPagination;
+use App\Models\Actions\UserProgrami;
 
 class LiveStervitja extends Component
 {
@@ -272,61 +273,49 @@ class LiveStervitja extends Component
         array_splice($this->ushtrimet[$ushtrimiId]['sets'], $setIndex, 1);
     }
 
-    /*public function getStervitjetPerKalendar($historiku)
-    {
-        // Harta e ngjyrave sipas emrit të kategorisë (mund t'i shtosh si të dëshirosh)
-        $ngjyratEKategorive = [
-            'push'   => '#0d6efd', // Primary Blue
-            'pull'   => '#dc3545', // Danger Red
-            'legs'   => '#198754', // Success Green
-            'arms'   => '#ffc107', // Warning Yellow
-            'cardio' => '#0dcaf0', // Info Cyan
-        ];
 
-        return $historiku->map(function ($stervitje) use ($ngjyratEKategorive) {
-            $emriKategorise = strtolower(trim($stervitje->kategoria?->emri ?? ''));
 
-            // Gjen ngjyrën nga harta ose vendos një ngjyrë gri si default nëse nuk njihet kategoria
-            $ngjyra = $ngjyratEKategorive[$emriKategorise] ?? '#6c757d';
 
-            return [
-                'title'           => $stervitje->kategoria?->emri ?? 'Stërvitje',
-                'start'           => $stervitje->data,
-                'allDay'          => true,
-                'backgroundColor' => $ngjyra,
-                'borderColor'     => $ngjyra,
-                'textColor'       => '#ffffff',
-                'extendedProps'   => [
-                    'stervitja_id' => $stervitje->id
-                ]
-            ];
-        })->toArray();
-    }*/
 
     public function getStervitjetPerKalendar($historiku)
     {
         $ngjyrat = [
-            'push' => '#0d6efd', // primary — blu
-            'pull' => '#dc3545', // danger — kuq
-            'legs' => '#198754', // success — gjelbër
-            'mix'  => '#ffc107', // warning — verdhë
+            'push'     => '#0d6efd',
+            'pull'     => '#dc3545',
+            'legs'     => '#198754',
+            'mix'      => '#ffc107',
+            'anterior' => '#6f42c1',
         ];
 
-        return $historiku->map(function ($s) use ($ngjyrat) {
-            $emri   = strtolower(trim($s->kategoria?->emri ?? ''));
-            $ngjyra = $ngjyrat[$emri] ?? '#6c757d';
+        $rezerve = ['#0dcaf0', '#fd7e14', '#d63384', '#20c997', '#6610f2'];
 
-            return [
-                'title'           => $s->kategoria?->emri ?? 'Stërvitje',
-                'start'           => $s->data,
-                'allDay'          => true,
-                'backgroundColor' => $ngjyra,
-                'borderColor'     => $ngjyra,
-                'textColor'       => '#ffffff',
-                'extendedProps'   => ['stervitja_id' => $s->id],
-            ];
-        })->toArray();
+        return $historiku
+            ->filter(fn ($s) => (int) $s->statusi === 1)
+            ->map(function ($s) use ($ngjyrat, $rezerve) {
+                $emri = strtolower(trim($s->kategoria?->emri ?? ''));
+
+                $ngjyra = $ngjyrat[$emri]
+                    ?? ($emri !== ''
+                        ? $rezerve[crc32($emri) % count($rezerve)]
+                        : '#6c757d');
+
+                return [
+                    'title'           => $s->kategoria?->emri ?? 'Stërvitje',
+                    'start'           => \Carbon\Carbon::parse($s->data)->toDateString(),
+                    'allDay'          => true,
+                    'backgroundColor' => $ngjyra,
+                    'borderColor'     => $ngjyra,
+                    'textColor'       => '#ffffff',
+                    'extendedProps'   => [
+                        'stervitja_id' => $s->id,
+                    ],
+                ];
+            })
+            ->values()
+            ->toArray();
     }
+
+
 
     public function konfirmoFshirjen(int $id): void
     {
@@ -378,16 +367,20 @@ class LiveStervitja extends Component
         $this->anuloFshirjen();
     }
 
+
     public function hapDetajetNgaData(string $data): void
     {
         $stervitja = Stervitja::where('user_id', Auth::id())
             ->whereDate('data', $data)
+            ->where('statusi', 1)
+            ->latest()
             ->first();
 
         if ($stervitja) {
             $this->shihDetajet($stervitja->id);
         }
     }
+
 
 
     public function updatedKategoriaId($value): void
@@ -407,6 +400,55 @@ class LiveStervitja extends Component
                 ],
             ];
         }
+    }
+
+    private function getKategoriteEProgramitAktiv()
+    {
+        $activeProgram = UserProgrami::with('programVariant')
+            ->where('user_id', Auth::id())
+            ->where('is_active', true)
+            ->first();
+
+        $gjithaKategorite = Kategorite::withCount('ushtrimet')->latest()->get();
+
+        if (!$activeProgram || !$activeProgram->programVariant?->name) {
+            return $gjithaKategorite;
+        }
+
+        // Funksion ndihmës për të normalizuar tekstin (heq simbolet/hapësirat)
+        $normalizo = function (?string $vlera): string {
+            $vlera = mb_strtolower(trim((string) $vlera));
+            return preg_replace('/[^a-z0-9ëç]+/u', '', $vlera) ?? '';
+        };
+
+        // Ndajmë variantin sipas "->", ",", "/", "&", "+" ose hapësirave rreth tyre
+        $pjese = preg_split('/\s*(?:->|,|\/|&|\+)\s*/u', $activeProgram->programVariant->name) ?: [];
+
+        $tokenet = collect($pjese)
+            ->map(fn ($p) => $normalizo($p))
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($tokenet->isEmpty()) {
+            return $gjithaKategorite;
+        }
+
+        $filtruar = $gjithaKategorite->filter(function ($kat) use ($tokenet, $normalizo) {
+            $emriKat = $normalizo($kat->emri);
+            if ($emriKat === '') {
+                return false;
+            }
+
+            return $tokenet->contains(function ($token) use ($emriKat) {
+                return $emriKat === $token
+                    || str_contains($emriKat, $token)
+                    || str_contains($token, $emriKat);
+            });
+        })->values();
+
+        // Kthejmë vetëm kategoritë e gjetura (pa u kthyer mbrapsht te të gjitha)
+        return $filtruar;
     }
 
 
@@ -430,7 +472,7 @@ class LiveStervitja extends Component
             ->paginate(10);
 
         return view('livewire.stervitja.live-stervitja', [
-            'kategorite'        => Kategorite::withCount('ushtrimet')->latest()->get(),
+            'kategorite' => $this->getKategoriteEProgramitAktiv(),
             'historiku'         => $historikuPaginate,
             'eventetKalendarit' => $this->getStervitjetPerKalendar($historiku),
             'stervitjaAktive'   => $this->stervitjaDetajeId

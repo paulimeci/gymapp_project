@@ -2,6 +2,24 @@
     <link href='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css' rel='stylesheet' />
     <script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js'></script>
     <div class="main-content-container overflow-hidden">
+        <style>
+            #calendari .fc-view-harness {
+                min-height: 450px !important;
+            }
+
+            #calendari .fc-daygrid-body {
+                height: auto !important;
+                min-height: 300px !important;
+            }
+
+            #calendari .fc-daygrid-body table {
+                height: auto !important;
+            }
+
+            #calendari .fc-scrollgrid-sync-table {
+                height: auto !important;
+            }
+        </style>
 
         {{-- KATEGORITE --}}
         <div class="row mb-2">
@@ -581,6 +599,11 @@
                         </div>
 
                         <div class="calendar-wraps">
+                            {{-- Të dhënat që Livewire i përditëson automatikisht --}}
+                            <div id="kalendari-data" class="d-none"
+                                 wire:key="kalendari-data-{{ md5(json_encode($eventetKalendarit)) }}"
+                                 data-events="{{ json_encode($eventetKalendarit) }}"></div>
+
                             <div wire:ignore>
                                 <div id="calendari"></div>
                             </div>
@@ -592,80 +615,136 @@
     </div>
 
     <div class="flex-grow-1"></div>
+
 </div>
 
 @push('scripts')
     <script>
-        document.addEventListener('livewire:initialized', function () {
-            const calendarEl = document.getElementById('calendari');
-            if (!calendarEl || typeof FullCalendar === 'undefined') return;
+        (function () {
+            function nisKalendarin() {
+                const calendarEl = document.getElementById('calendari');
 
-            let eventet = @json($eventetKalendarit);
+                if (!calendarEl || calendarEl.dataset.init === '1') return;
 
-            // Ndërtojmë një hartë: data => ngjyra (nga eventet)
-            function buildColorMap(events) {
-                const map = {};
-                events.forEach(ev => {
-                    map[ev.start] = ev.backgroundColor;
-                });
-                return map;
-            }
+                if (typeof FullCalendar === 'undefined' || !FullCalendar.Calendar) {
+                    console.error('FullCalendar nuk u ngarkua.');
+                    return;
+                }
 
-            let colorMap = buildColorMap(eventet);
+                // Pastrojmë HTML-në e kalendarit të vjetër.
+                calendarEl.innerHTML = '';
 
-            const calendar = new FullCalendar.Calendar(calendarEl, {
-                initialView: 'dayGridMonth',
-                headerToolbar: {
-                    left: 'prev,next',
-                    center: 'title',
-                    right: ''
-                },
-                height: 'auto',
-                events: [],           // nuk i shfaqim si bars
-                eventDisplay: 'none', // fshehim bars plotësisht
+                function lexoEventet() {
+                    const el = document.getElementById('kalendari-data');
 
-                dayCellDidMount: function(info) {
-                    const dateStr = info.date.toISOString().split('T')[0];
-                    const ngjyra  = colorMap[dateStr];
-                    if (ngjyra) {
-                        // Gjejmë numrin e ditës brenda qelizës
-                        const numEl = info.el.querySelector('.fc-daygrid-day-number');
-                        if (numEl) {
-                            numEl.style.cssText = `
-                        display: inline-flex;
-                        align-items: center;
-                        justify-content: center;
-                        width: 26px;
-                        height: 26px;
-                        border-radius: 50%;
-                        background: ${ngjyra};
-                        color: #fff;
-                        font-weight: 700;
-                        font-size: 12px;
-                        line-height: 1;
-                    `;
-                            // Kliku mbi ditën hap detajet
-                            numEl.style.cursor = 'pointer';
-                            numEl.addEventListener('click', function() {
-                                @this.hapDetajetNgaData(dateStr);
-                            });
+                    try {
+                        return JSON.parse(el?.dataset.events || '[]');
+                    } catch (e) {
+                        console.error('Gabim gjatë leximit të eventeve:', e);
+                        return [];
+                    }
+                }
+
+                function buildColorMap(events) {
+                    const map = {};
+
+                    events.forEach(ev => {
+                        map[ev.start] = ev.backgroundColor;
+                    });
+
+                    return map;
+                }
+
+                function dataLokale(d) {
+                    const m = String(d.getMonth() + 1).padStart(2, '0');
+                    const dita = String(d.getDate()).padStart(2, '0');
+
+                    return `${d.getFullYear()}-${m}-${dita}`;
+                }
+
+                let colorMap = buildColorMap(lexoEventet());
+
+                const calendar = new FullCalendar.Calendar(calendarEl, {
+                    initialView: 'dayGridMonth',
+
+                    headerToolbar: {
+                        left: 'prev,next',
+                        center: 'title',
+                        right: ''
+                    },
+
+                    height: 'auto',
+                    events: [],
+                    eventDisplay: 'none',
+
+                    dayCellContent: function (info) {
+                        const data = dataLokale(info.date);
+                        const ngjyra = colorMap[data];
+
+                        if (!ngjyra) {
+                            return { html: info.dayNumberText };
+                        }
+
+                        return {
+                            html: `<span style="
+                        display:inline-flex;
+                        align-items:center;
+                        justify-content:center;
+                        width:28px;
+                        height:28px;
+                        border-radius:50%;
+                        border:2px solid ${ngjyra};
+                        background:${ngjyra}20;
+                        color:${ngjyra};
+                        font-weight:700;
+                        font-size:12px;
+                        line-height:1;
+                        cursor:pointer;
+                    ">${info.dayNumberText}</span>`
+                        };
+                    },
+
+                    dateClick: function (info) {
+                        if (colorMap[info.dateStr]) {
+                            @this.hapDetajetNgaData(info.dateStr);
                         }
                     }
-                },
-            });
-
-            calendar.render();
-
-            // Rifreskohet pas çdo Livewire commit (ruajtje, fshirje, etj.)
-            Livewire.hook('commit', ({ component, succeed }) => {
-                succeed(() => {
-                    setTimeout(() => {
-                        const evente = @this.$get('eventetKalendarit') ?? [];
-                        colorMap = buildColorMap(evente);
-                        calendar.render(); // ri-aplikon dayCellDidMount me hartën e re
-                    }, 150);
                 });
-            });
-        });
+
+                calendarEl.dataset.init = '1';
+
+                calendar.render();
+
+                function rifresko() {
+                    colorMap = buildColorMap(lexoEventet());
+                    calendar.rerenderDates();
+                }
+
+                if (window.Livewire && typeof Livewire.hook === 'function') {
+                    Livewire.hook('commit', ({ succeed }) => {
+                        succeed(() => {
+                            setTimeout(rifresko, 150);
+                        });
+                    });
+                }
+
+                console.log('Kalendari u inicializua.', colorMap);
+            }
+
+            // Inicializim në çdo fazë të mundshme të ngarkimit.
+            document.addEventListener('DOMContentLoaded', nisKalendarin);
+            document.addEventListener('livewire:initialized', nisKalendarin);
+            document.addEventListener('livewire:navigated', nisKalendarin);
+
+            if (document.readyState !== 'loading') {
+                nisKalendarin();
+            }
+
+            window.addEventListener('load', nisKalendarin);
+        })();
     </script>
 @endpush
+
+
+
+
